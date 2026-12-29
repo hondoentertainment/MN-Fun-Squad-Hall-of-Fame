@@ -16,6 +16,17 @@ function shuffle(arr) {
   return a;
 }
 
+export const isBye = (name) => /^BYE \d+$/.test(name ?? '');
+
+/** Random matchups, with each BYE facing a real athlete and spread across the bracket. */
+function draw(teams) {
+  const athletes = shuffle(teams.filter((t) => !isBye(t)));
+  const byes = teams.filter(isBye);
+  const matchups = teams.length / 2;
+  const byeAt = new Map(byes.map((bye, i) => [Math.floor((i * matchups) / byes.length), bye]));
+  return Array.from({ length: matchups }, (_, m) => [athletes.pop(), byeAt.get(m) ?? athletes.pop()]).flat();
+}
+
 export function nextPow2(n) {
   let p = 2;
   while (p < n) p *= 2;
@@ -27,7 +38,7 @@ export function buildRounds(teams, { shuffleTeams = true } = {}) {
   const currentTeams = teams.slice(0, size);
   while (currentTeams.length < size) currentTeams.push(`BYE ${currentTeams.length + 1}`);
 
-  const seeded = shuffleTeams ? shuffle(currentTeams) : [...currentTeams];
+  const seeded = shuffleTeams ? draw(currentTeams) : [...currentTeams];
   const roundNames = ROUND_NAMES_MAP[size] || [];
   const numRounds = Math.log2(size);
 
@@ -73,8 +84,8 @@ export function pickWinnerSilent(rounds, roundIdx, matchIdx, pos) {
 
 export function autoAdvanceByes(rounds) {
   rounds[0].forEach((m, mi) => {
-    const topIsBye = m.top && m.top.startsWith('BYE');
-    const botIsBye = m.bottom && m.bottom.startsWith('BYE');
+    const topIsBye = isBye(m.top);
+    const botIsBye = isBye(m.bottom);
     if (topIsBye && !botIsBye) {
       pickWinnerSilent(rounds, 0, mi, 'bottom');
     } else if (!topIsBye && botIsBye) {
