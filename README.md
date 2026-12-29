@@ -1,122 +1,48 @@
-# MN Fun Squad — Hall of Fame Bracket
+# MN Fun Squad Hall of Fame Bracket
 
 [![CI](https://github.com/hondoentertainment/MN-Fun-Squad-Hall-of-Fame/actions/workflows/ci.yml/badge.svg)](https://github.com/hondoentertainment/MN-Fun-Squad-Hall-of-Fame/actions/workflows/ci.yml)
 
-A complete system for running a 64-athlete single-elimination tournament bracket: an interactive browser-based picker with shareable links and a Python-powered PDF generator.
+Draw a bracket of up to 64 sports legends, send it to friends, and let everyone's picks decide who
+joins the Hall of Fame. No accounts and no server: brackets travel in links.
 
 **Live site:** https://mn-fun-squad-hall-of-fame.vercel.app
 
----
+## How a round works
 
-## Quick Start
+1. **Athletes.** Start from the 64 on the list, or add and remove your own. Then draw a bracket.
+2. **Invite my group.** Copies a link with your matchups and no picks. Everyone picks the same bracket.
+3. **Share my picks.** Each person adds their name and sends you their link.
+4. **Group.** Paste the links. Each win is worth 1, 2, 4, 8, 16 or 32 points by round, and the athlete
+   with the most points wins. If points are level, champion votes decide.
+5. **Hall of Fame.** Put the winner in, and leave them out of the next bracket if you like.
 
-### 1. Open the Bracket Picker
+Your bracket, your group's brackets and the Hall of Fame are saved in your browser only, so one person
+should collect the links. Links from earlier versions of the site still open.
 
-Just open `index.html` in any modern browser — no build step, no server needed.
+**Print or save PDF** fits a whole 64-athlete bracket on one page. It replaces the separate Python PDF
+tool, which ran only on a local machine and drew most of a full bracket off the page.
 
-- 64 legendary athletes are pre-loaded across baseball, basketball, football, hockey, soccer, and more
-- Use the **Input Athletes** tab to add, remove, or clear athletes
-- Click **Generate Bracket** to create a randomized tournament bracket
-- Click **Resume Bracket** to continue where you left off (auto-saved)
+## Run it
 
-### 2. Pick Winners
-
-- Switch to the **Bracket** tab
-- Click an athlete's name to pick them as the winner
-- Winners auto-advance to the next round
-- Click a winner again to undo (downstream picks clear automatically)
-- **Reset Picks** clears all selections but keeps the same matchup seeding
-- **Shuffle & Reset** re-randomizes everything
-
-### 3. Share & Export
-
-| Button | What it does |
-|---|---|
-| **Share Bracket** | Compresses your full bracket into a URL and copies it to your clipboard |
-| **Export Picks (JSON)** | Downloads `bracket_picks.json` with every matchup and your selections |
-| **Export PDF** | Sends picks to the Python PDF server; falls back to browser print dialog |
-
----
-
-## Features
-
-- **Tabbed interface** — Input Athletes roster management + interactive Bracket view
-- **Auto-sizing brackets** — 2 to 64 athletes; auto-pads with BYEs and advances them
-- **Bracket persistence** — All picks saved to localStorage; survives page refreshes
-- **Shareable URLs** — Deflate-compressed bracket state encoded in the URL
-- **Dark theme** — Modern dark UI with purple accent and green winner highlights
-- **Responsive** — Works on desktop and mobile
-- **Zero dependencies** — Single HTML file, no build tools, no frameworks
-
----
-
-## PDF Generation (Python)
-
-### Install dependencies
+There is no build step, but the page needs a web server because it loads its code as modules:
 
 ```bash
-pip install -r requirements.txt
+npx serve .
 ```
 
-### Option A — Standalone PDF from teams list
+Tests: `npm install`, then `npm test`.
 
-```bash
-python generate_pdf.py                          # random bracket from teams.json
-python generate_pdf.py --teams my_teams.json    # custom team list
-python generate_pdf.py --output my_bracket.pdf  # custom output filename
-```
+## Files
 
-### Option B — PDF from saved picks
+| File | What it does |
+| --- | --- |
+| `index.html`, `styles.css` | The page |
+| `src/app.js` | Buttons, tabs and saved state |
+| `src/bracket-logic.js` | Drawing, picking and undoing |
+| `src/share.js` | Turns a bracket into a link and back |
+| `src/group.js` | Adds up everyone's brackets |
+| `teams.json` | The default athletes, by sport |
 
-```bash
-python generate_pdf.py --picks bracket_picks.json
-```
+`PRD.md` and `FEATURE-AUDIT.md` describe version 1, from February 2026.
 
-### Option C — Run as a server (used by the HTML picker)
-
-```bash
-python generate_pdf.py --serve
-```
-
-This starts a Flask server on `http://localhost:5000`. The HTML picker's **Export PDF** button will `POST` to `/generate-pdf` and trigger a PDF download automatically.
-
----
-
-## Default Roster — 64 Legendary Athletes
-
-| Category | Count | Examples |
-|---|---|---|
-| Baseball | 22 | Babe Ruth, Jackie Robinson, Kirby Puckett, Shohei Ohtani |
-| Basketball | 12 | Michael Jordan, LeBron James, Stephen Curry |
-| Football | 8 | Tom Brady, Jerry Rice, Walter Payton |
-| Hockey | 4 | Wayne Gretzky, Mario Lemieux, Bobby Orr |
-| Soccer | 6 | Pelé, Lionel Messi, Cristiano Ronaldo |
-| Other Sports | 12 | Tiger Woods, Serena Williams, Muhammad Ali, Simone Biles |
-
-Edit `teams.json` or use the in-browser **Input Athletes** tab to customize.
-
----
-
-## Project Structure
-
-```
-MN Fun Squad Hall of Fame/
-├── index.html          # Complete frontend (HTML + CSS + JS, single file)
-├── generate_pdf.py     # Python PDF generator + optional Flask server
-├── teams.json          # Default 64-athlete roster
-├── requirements.txt    # Python dependencies (reportlab, flask, flask-cors)
-├── vercel.json         # Vercel static site deployment config
-├── PRD.md              # Product Requirements Document
-└── README.md           # This file
-```
-
----
-
-## Deployment
-
-| Environment | URL |
-|---|---|
-| **Production** | https://mn-fun-squad-hall-of-fame.vercel.app |
-| **Source** | https://github.com/hondoentertainment/MN-Fun-Squad-Hall-of-Fame |
-
-Vercel auto-deploys on every push to `master`.
+Vercel deploys every push to `master`.
