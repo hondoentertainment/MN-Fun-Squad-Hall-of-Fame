@@ -7,6 +7,13 @@ joins the Hall of Fame. No accounts and no server: brackets travel in links.
 
 **Live site:** https://mn-fun-squad-hall-of-fame.vercel.app
 
+## Party night
+
+Everyone in one room? Choose **Party night** on the Bracket tab and put it on the TV. It shows one
+matchup at a time with two facts about each athlete. Argue, count the hands, and move on. A tie is a
+coin toss. At the end you get the champion's path, the closest vote of the night, and a Hall of Fame
+plaque to download. For a shorter night, draw 8, 16 or 32 athletes at random.
+
 ## How a round works
 
 1. **Athletes.** Start from the 64 on the list, or add and remove your own. Then draw a bracket.
@@ -41,7 +48,10 @@ Tests: `npm install`, then `npm test`.
 | `src/bracket-logic.js` | Drawing, picking and undoing |
 | `src/share.js` | Turns a bracket into a link and back |
 | `src/group.js` | Adds up everyone's brackets |
+| `src/party.js` | Runs party night: whose turn, votes, undo and the recap |
+| `src/plaque.js` | Draws the Hall of Fame plaque |
 | `teams.json` | The default athletes, by sport |
+| `facts.json` | Two facts about each default athlete |
 
 `PRD.md` and `FEATURE-AUDIT.md` describe version 1, from February 2026.
 
