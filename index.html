@@ -43,6 +43,14 @@
   <div class="athletes-actions">
     <button class="danger" id="btn-clear-all">Clear All</button>
     <button id="btn-resume-bracket" hidden>Resume Bracket &rarr;</button>
+    <label>Bracket size
+      <select id="draw-size">
+        <option value="64">Everyone</option>
+        <option value="32">32, drawn at random</option>
+        <option value="16">16, drawn at random</option>
+        <option value="8">8, drawn at random</option>
+      </select>
+    </label>
     <button id="btn-generate-bracket" class="primary">Draw a new bracket &rarr;</button>
     <span class="hint">Min 2 athletes needed to build a bracket</span>
   </div>
@@ -53,7 +61,8 @@
   <div id="shared-notice" class="notice" hidden></div>
   <div class="bracket-toolbar" id="bracket-toolbar">
     <label>Your name <input type="text" id="voter-name" maxlength="40" autocomplete="name" /></label>
-    <button id="btn-share-picks" class="primary">Share my picks</button>
+    <button id="btn-party" class="primary">Party night</button>
+    <button id="btn-share-picks">Share my picks</button>
     <button id="btn-invite">Invite my group</button>
     <button id="btn-print">Print or save PDF</button>
     <button id="btn-export-json">Download picks</button>
@@ -88,6 +97,9 @@
   <p class="hint">Everyone your group has voted in. The list is saved in this browser.</p>
   <ol id="hall-list" class="hall-list"></ol>
 </div>
+
+<!-- ═══ Party night: one matchup at a time on a big screen ═══ -->
+<dialog id="party" aria-labelledby="party-title"><div id="party-body"></div></dialog>
 
 <!-- Toast -->
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>

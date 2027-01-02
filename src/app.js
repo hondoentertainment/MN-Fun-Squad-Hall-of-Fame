@@ -5,6 +5,8 @@ import {
   isBye,
   resetPicks,
 } from './bracket-logic.js';
+import { decide, nextMatchup, progress, recap, undo, votesText } from './party.js';
+import { plaqueImage } from './plaque.js';
 import { addBallot, ballotProblem, isComplete, tally } from './group.js';
 import { codeIn, decode, encode, fromShareData, toInviteData, toShareData } from './share.js';
 
@@ -31,6 +33,8 @@ const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
 let athletes = [];
 let sportOf = new Map();
+/** Two facts for each default athlete. */
+let facts = {};
 /** This person's own bracket. */
 let bracket = null;
 /** A bracket opened from a link, shown instead of `bracket` until they choose what to do with it. */
@@ -158,7 +162,9 @@ const mayReplace = () =>
 function newDraw() {
   if (athletes.length < 2) return toast('Add at least 2 athletes first.');
   if (!mayReplace()) return;
-  bracket = buildRounds(athletes);
+  const size = Number($('draw-size').value);
+  const entrants = athletes.length > size ? [...athletes].sort(() => Math.random() - 0.5).slice(0, size) : athletes;
+  bracket = buildRounds(entrants);
   autoAdvanceByes(bracket.rounds);
   shared = null;
   saveBracket();
@@ -252,6 +258,125 @@ $('btn-export-json').addEventListener('click', () => {
   el('a', { href: url, download: 'bracket_picks.json' }).click();
   URL.revokeObjectURL(url);
 });
+
+/* ── Party night ───────────────────────────────────────── */
+/** Votes counted so far for the matchup on screen. */
+let votes = [0, 0];
+/** What the coin decided, shown above the next matchup. */
+let coinNote = '';
+
+$('btn-party').addEventListener('click', () => {
+  votes = [0, 0];
+  coinNote = '';
+  renderParty();
+  $('party').showModal();
+  // Filling the screen is a bonus: some browsers don't allow it.
+  $('party').requestFullscreen?.().catch(() => {});
+});
+$('party').addEventListener('close', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  renderBracket();
+});
+
+function vote(side, by) {
+  votes[side] = Math.max(0, votes[side] + by);
+  coinNote = '';
+  renderParty(side);
+}
+
+function settle(tieBreak) {
+  const now = nextMatchup(bracket.rounds);
+  if (!now) return;
+  const tied = votes[0] === votes[1];
+  const winner = decide(bracket.rounds, now, votes, tieBreak);
+  if (!winner) return;
+  coinNote = tied ? `The coin says ${winner}. ` : '';
+  votes = [0, 0];
+  saveBracket();
+  renderParty();
+}
+
+const settleVote = () => settle(votes[0] === votes[1] ? Math.round(Math.random()) : null);
+
+function takeBack() {
+  if (!undo(bracket.rounds)) return;
+  votes = [0, 0];
+  coinNote = '';
+  saveBracket();
+  renderParty();
+}
+
+$('party').addEventListener('keydown', (e) => {
+  if (!nextMatchup(bracket.rounds)) return;
+  if (e.key === 'ArrowLeft') vote(0, e.shiftKey ? -1 : 1);
+  else if (e.key === 'ArrowRight') vote(1, e.shiftKey ? -1 : 1);
+  else return;
+  e.preventDefault();
+});
+
+function corner(name, side) {
+  const add = button('', () => vote(side, 1), 'party-vote');
+  add.append(el('strong', { textContent: votes[side] }), el('span', { textContent: votes[side] === 1 ? 'vote' : 'votes' }));
+  add.setAttribute('aria-label', `Add a vote for ${name}. ${votes[side]} so far.`);
+  const less = button('−1', () => vote(side, -1));
+  less.disabled = !votes[side];
+  less.setAttribute('aria-label', `Take a vote from ${name}`);
+  return el(
+    'section',
+    { className: `party-corner${votes[side] > votes[1 - side] ? ' ahead' : ''}` },
+    el('h3', { textContent: name }),
+    badge(name),
+    el('ul', {}, ...(facts[name] ?? []).map((textContent) => el('li', { textContent }))),
+    add,
+    less,
+  );
+}
+
+/** Draw the matchup on screen, or the champion. `focus` is the side whose vote button keeps the focus. */
+function renderParty(focus = null) {
+  const now = nextMatchup(bracket.rounds);
+  const close = button('Close', () => $('party').close());
+  const back = button('Undo last result', takeBack);
+  back.disabled = !bracket.rounds.some((round) => round.some((m) => m.winner && !isBye(m.top) && !isBye(m.bottom)));
+  if (!now) return renderPartyEnd(back, close);
+
+  const { top, bottom } = now.matchup;
+  const { number, of, left } = progress(bracket.rounds, now);
+  const tied = votes[0] === votes[1];
+  const counted = votes[0] + votes[1] > 0;
+  const next = button(tied ? (counted ? 'Tied: toss a coin' : 'Skip the vote: toss a coin') : `${votes[0] > votes[1] ? top : bottom} wins. Next`, settleVote, 'primary party-next');
+  $('party-body').replaceChildren(
+    el('header', {}, el('h2', { id: 'party-title', textContent: bracket.roundNames[now.r] }), el('p', { role: 'status', textContent: `${coinNote}Matchup ${number} of ${of}. ${left} left tonight.` })),
+    el('div', { className: 'party-corners' }, corner(top, 0), el('p', { className: 'party-vs', textContent: 'vs' }), corner(bottom, 1)),
+    el('footer', {}, next, el('div', { className: 'row' }, back, close), el('p', { className: 'hint party-keys', textContent: 'Left and right arrow keys add votes. Hold Shift to take one away.' })),
+  );
+  const target = focus === null ? next : $('party-body').querySelectorAll('.party-vote')[focus];
+  target.focus();
+}
+
+function renderPartyEnd(back, close) {
+  const { champion, path, closest, biggest } = recap(bracket.rounds);
+  const line = (label, s) =>
+    s && el('li', {}, el('strong', { textContent: `${label}: ` }), `${s.winner} beat ${s.loser} ${votesText(s)}`);
+  $('party-body').replaceChildren(
+    el('div', { className: 'party-end' },
+      el('p', { className: 'trophy', textContent: '🏆' }),
+      el('h2', { id: 'party-title', textContent: champion }),
+      el('p', { textContent: 'joins the MN Fun Squad Hall of Fame' }),
+      el('ol', { className: 'party-path' }, ...path.map((s) => el('li', { textContent: `Beat ${s.loser} ${votesText(s)}`.trim() }))),
+      el('ul', { className: 'party-votes' }, line('Closest vote', closest), line('Biggest win', biggest)),
+      el('div', { className: 'row' },
+        button('Put in the Hall of Fame', () => {
+          $('party').close();
+          inductFromParty(champion, path);
+        }, 'primary'),
+        back,
+        close,
+      ),
+    ),
+  );
+  $('party-body').querySelector('.primary').focus();
+}
 
 /* ── Sharing ───────────────────────────────────────────── */
 $('voter-name').value = read('mnfs_name', '');
@@ -433,16 +558,40 @@ function induct(winners) {
   showTab('hall');
 }
 
+function inductFromParty(name, path) {
+  showTab('hall');
+  if (hall.some((h) => h.name === name)) return toast('Already in the Hall of Fame.');
+  const final = path.at(-1);
+  const won = `Won a bracket of ${bracket.rounds[0].flatMap((m) => [m.top, m.bottom]).filter((n) => !isBye(n)).length} on party night, beating ${final.loser} ${votesText(final)}`.trim();
+  setHall([{ name, line: `${won} in the final.`, date: new Date().toISOString() }, ...hall]);
+}
+
+const hallLine = (h) =>
+  h.line ?? `${h.points} points from ${h.voters} ${h.voters === 1 ? 'bracket' : 'brackets'}, ${h.titles} as champion.`;
+const hallDate = (h) =>
+  new Date(h.date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+
+async function downloadPlaque(h) {
+  const blob = await plaqueImage({
+    name: h.name,
+    sport: sportOf.has(h.name) ? SPORT_LABELS[sportOf.get(h.name)] : 'Legend',
+    lines: [...(facts[h.name] ?? []), hallLine(h)],
+    footer: `Inducted ${hallDate(h)}`,
+  });
+  const url = URL.createObjectURL(blob);
+  el('a', { href: url, download: `${h.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-plaque.png` }).click();
+  URL.revokeObjectURL(url);
+}
+
 function renderHall() {
   if (!hall.length) {
     $('hall-list').replaceChildren(
-      el('li', { className: 'empty-state', textContent: 'Nobody yet. Add your group’s brackets on the Group tab.' }),
+      el('li', { className: 'empty-state', textContent: 'Nobody yet. Crown someone on party night, or add your group’s brackets on the Group tab.' }),
     );
     return;
   }
   $('hall-list').replaceChildren(
     ...hall.map((h) => {
-      const when = new Date(h.date).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
       const remove = button('Remove', () => {
         if (confirm(`Take ${h.name} out of the Hall of Fame?`)) setHall(hall.filter((x) => x !== h));
       }, 'danger');
@@ -452,11 +601,12 @@ function renderHall() {
         el('div', {}, el('strong', { textContent: h.name }), ' ', badge(h.name)),
         el('p', {
           className: 'hint',
-          textContent: `${when}. ${h.points} points from ${h.voters} ${h.voters === 1 ? 'bracket' : 'brackets'}, ${h.titles} as champion.`,
+          textContent: `${hallDate(h)}. ${hallLine(h)}`,
         }),
         el(
           'div',
           { className: 'row' },
+          button('Download plaque', () => downloadPlaque(h), 'primary'),
           athletes.includes(h.name)
             ? button('Leave out of the next bracket', () => {
                 removeAthlete(h.name);
@@ -484,9 +634,12 @@ $('btn-theme-toggle').addEventListener('click', () =>
 setTheme(localStorage.getItem('mnfs_theme') === 'light' ? 'light' : 'dark');
 showTab('athletes');
 
-const roster = await fetch('teams.json')
-  .then((res) => (res.ok ? res.json() : {}))
-  .catch(() => ({}));
+const load = (file) =>
+  fetch(file)
+    .then((res) => (res.ok ? res.json() : {}))
+    .catch(() => ({}));
+const [roster, loadedFacts] = await Promise.all([load('teams.json'), load('facts.json')]);
+facts = loadedFacts;
 sportOf = new Map(Object.entries(roster).flatMap(([sport, names]) => names.map((name) => [name, sport])));
 
 const savedBracket = read('mnfs_bracket', null);
